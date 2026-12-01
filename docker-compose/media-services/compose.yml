@@ -56,6 +56,48 @@ services:
     ports:
       - 8788:8787
     restart: unless-stopped
+  chaptarr:
+    # Readarr fork that manages ebooks and audiobooks in one instance, with its
+    # own metadata service (no rreading-glasses). Running alongside readarr +
+    # speakarr during the trial; retire those once Chaptarr has matched the
+    # existing library. Setup notes: chaptarr/README.md
+    image: chaptarr/chaptarr:latest
+    container_name: chaptarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Chicago
+      # SMTP settings for scripts/send-ebook.php (Custom Script connection
+      # that emails imported ebooks — audiobook imports are skipped).
+      - EBOOK_SMTP_HOST=${EBOOK_SMTP_HOST:-}
+      - EBOOK_SMTP_PORT=${EBOOK_SMTP_PORT:-465}
+      - EBOOK_SMTP_USER=${EBOOK_SMTP_USER:-}
+      - EBOOK_SMTP_PASSWORD=${EBOOK_SMTP_PASSWORD:-}
+      - EBOOK_EMAIL_FROM=${EBOOK_EMAIL_FROM:-}
+      - EBOOK_EMAIL_TO=${EBOOK_EMAIL_TO:-}
+    volumes:
+      - /opt/appdata/chaptarr:/config
+      - /mnt/media:/media
+      - /mnt/downloads:/downloads
+      - ./chaptarr/scripts:/scripts:ro
+    ports:
+      # 8789 on the host is taken by rreading-glasses
+      - 8790:8789
+    restart: unless-stopped
+  jackett:
+    # Only here for its AudioBook Bay indexer, which Prowlarr doesn't have.
+    # Added to Prowlarr as a Generic Torznab indexer so it syncs to Chaptarr.
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: jackett
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Chicago
+    volumes:
+      - /opt/appdata/jackett:/config
+    ports:
+      - 9117:9117
+    restart: unless-stopped
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
