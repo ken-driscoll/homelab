@@ -16,6 +16,7 @@ Everything below was configured on 2026-11-30 through each app's API.
 | Area | Setting |
 |---|---|
 | Root folders | `Books` → `/media/Books` (ebook only, E-Book profile). `Audiobooks` → `/media/Audiobooks` (audiobook only, Audiobook profile). New and existing books are **not** monitored by default, so the scan adds authors without searching for anything. |
+| Metadata profiles | All authors and both root folders use **None**. Chaptarr lists only books that have files (plus any you add by hand) instead of each author's entire catalog. Under the default profiles, Dickens alone had 8,232 entries. To get a new book, search for it and add it by hand. Added books are protected from pruning. `Audiobook Default` and `Ebook Default` are tightened to match Readarr's "Standard" profile (popularity ≥ 350, skip undated books, skip parts and sets, `eng, null`), in case you want catalog browsing for an author again. |
 | Naming | Rename on. Author folder is `{Author Name}` for both formats. Ebook files are `{Book Title}/{Author Name} - {Book Title}{ (PartNumber)}`. Audiobook files are `{Book Title}/{Book Title}{ (PartNumber)}`. These match the formats Readarr and Speakarr already use. |
 | SABnzbd | `192.168.5.234:8080` with its API key. Categories are `chaptarr-ebooks` → `complete/ChaptarrEbooks` and `chaptarr-audiobooks` → `complete/ChaptarrAudiobooks`. These are separate from Readarr's `books`/`audiobooks` so neither app imports the other's downloads. |
 | Usenet indexers | NZBgeek and NzbPlanet come from Prowlarr (app `Chaptarr`, Readarr type, full sync). |
@@ -39,6 +40,27 @@ Once Readarr and Speakarr are retired, you can move it into Prowlarr as a Generi
 - The site changes domains. If searches start returning nothing, try another site link in Jackett: open its UI, or
   edit `audiobookbay.json` and restart `jackett`.
 - If Cloudflare starts blocking Jackett, add FlareSolverr.
+
+### Library scan notes
+
+- **Crash during the first scan.** The out-of-memory kill interrupted the first scan's file-import step. As a result,
+  13 authors processed in the final ~90 seconds had their records but no linked files, including *Hell Bent*. After
+  the restart, Chaptarr didn't retry them because the authors already existed. A `RescanFolders` command on those
+  authors' paths fixed it.
+- **Forcing a refresh.** Chaptarr's `RefreshAuthor` command takes a single `authorId`, or nothing for all authors.
+  Without `forceRefresh: true`, it skips authors it refreshed recently. Use
+  `{"name":"RefreshAuthor","refreshMetadata":true,"forceRefresh":true}` after changing metadata profiles.
+- **Unmatched folders.** As of 2026-11-30, these weren't linked:
+  - Six authors were never added: Brit Bennett, Christopher Leonard, Erudition Hacks, John Langan, Michael E Shea and
+    Robert W. Chambers.
+  - Sanderson's *Arcanum Unbounded* "The ___ System" essays match *The Rithmatist*. Don't import them.
+  - *Allomancer Jack* matches nothing.
+  - *When Charlie McButton Lost Power* matches a Spanish *Gregor* box set.
+
+  Fix these through **Wanted → Manual Import** with the correct book picked, or leave them unmanaged.
+- **Duplicate Scalzi entries.** *Old Man's War* and *The Dispatcher* (John Scalzi) each get an empty duplicate
+  record on every refresh. Their edition IDs map to two different catalog entries, which the log reports as
+  "[UNMERGE] Skipping ambiguous edition". The duplicates are unmonitored and harmless.
 
 ## Still to do (needs credentials)
 
