@@ -116,9 +116,9 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | Property | Value |
 |---|---|
 | IP | `192.168.5.234` (DHCP) |
-| RAM | 4 GB |
+| RAM | 8 GB (raised from 4 GB — Chaptarr's first library scan OOM-killed at ~2 GB) |
 | Root disk | 32 GB (core ZFS) |
-| Swap | 512 MB |
+| Swap | 1 GB |
 | OS | Debian |
 | Start on boot | Yes |
 | Features | `nesting=1` (Docker support) |
@@ -144,7 +144,7 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | `readarr` | linuxserver/readarr:develop | 8787 | Book management |
 | `speakarr` | linuxserver/readarr:develop | 8788→8787 | Audiobook management |
 | `chaptarr` | chaptarr/chaptarr | 8790→8789 | Ebook + audiobook management (trial replacement for readarr/speakarr) |
-| `jackett` | linuxserver/jackett | 9117 | AudioBook Bay indexer, fed to Prowlarr as Generic Torznab |
+| `jackett` | linuxserver/jackett | 9117 | AudioBook Bay indexer, added directly to Chaptarr as Torznab |
 | `prowlarr` | linuxserver/prowlarr | 9696 | Indexer management |
 | `seerr` | seerr-team/seerr | 5055 | Media request manager |
 | `sabnzbd` | linuxserver/sabnzbd | 8080 | Usenet downloader |
