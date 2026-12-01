@@ -6,97 +6,81 @@ database migration, so it rebuilds the library by scanning the existing folders.
 
 - UI: http://192.168.5.234:8790 (host port 8790 because rreading-glasses already has 8789)
 - `scripts/` is mounted read-only at `/scripts` in the container
+- Memory: the first library scan peaked around 2 GB on authors with huge catalogs (e.g. Charles Dickens), which
+  OOM-killed it when LXC 100 had 4 GB. LXC 100 now has 8 GB (`pct set 100 -memory 8192 -swap 1024`).
 
-## First-time setup
+## Current configuration
 
-### 1. Create appdata and secrets
+Everything below was configured on 2026-11-30 through each app's API.
 
-On the Proxmox host:
+| Area | Setting |
+|---|---|
+| Root folders | `Books` → `/media/Books` (ebook only, E-Book profile). `Audiobooks` → `/media/Audiobooks` (audiobook only, Audiobook profile). New and existing books are **not** monitored by default, so the scan adds authors without searching for anything. |
+| Naming | Rename on. Author folder is `{Author Name}` for both formats. Ebook files are `{Book Title}/{Author Name} - {Book Title}{ (PartNumber)}`. Audiobook files are `{Book Title}/{Book Title}{ (PartNumber)}`. These match the formats Readarr and Speakarr already use. |
+| SABnzbd | `192.168.5.234:8080` with its API key. Categories are `chaptarr-ebooks` → `complete/ChaptarrEbooks` and `chaptarr-audiobooks` → `complete/ChaptarrAudiobooks`. These are separate from Readarr's `books`/`audiobooks` so neither app imports the other's downloads. |
+| Usenet indexers | NZBgeek and NzbPlanet come from Prowlarr (app `Chaptarr`, Readarr type, full sync). |
+| AudioBook Bay | Jackett's `audiobookbay` indexer is configured in `/opt/appdata/jackett/Jackett/Indexers/audiobookbay.json` (site `https://audiobookbay.lu/`). Chaptarr uses it directly as **AudioBook Bay (Jackett)** (Torznab, category 3030, priority 30 so usenet wins ties). RSS is off, so it's used for search only. |
+| Email | Custom Script connection **Email ebooks to Kindle** → `/scripts/send-ebook.php`, on release import. Settings are the `EBOOK_*` variables in the host's `.env`, mirroring Readarr's "Email to Meg's Kindle". |
 
-```bash
-pct exec 100 -- bash -c 'mkdir -p /opt/appdata/chaptarr /opt/appdata/jackett && chown 1000:1000 /opt/appdata/chaptarr /opt/appdata/jackett'
-```
+### Why AudioBook Bay is not routed through Prowlarr
 
-Fill in the `EBOOK_*` variables in `docker-compose/media-services/.env` on the host (see `.env.example`), then:
+- Prowlarr would also sync it to Readarr and Speakarr. Those have no torrent client, so they'd show health warnings and
+  send extra searches to a rate-limited site.
+- Routing it through Prowlarr also hits a magnet-link bug, where grabs fail with "The 'magnet' scheme is not supported"
+  ([Prowlarr#2010](https://github.com/Prowlarr/Prowlarr/issues/2010)).
 
-```bash
-pct exec 100 -- bash -c 'cd /opt/compose && docker compose up -d chaptarr jackett'
-```
+Once Readarr and Speakarr are retired, you can move it into Prowlarr as a Generic Torznab indexer. Turn on
+**Redirect** when you do.
 
-### 2. Library
+### AudioBook Bay quirks
 
-- **Settings → Media Management → Root Folders**: add the same ebook and audiobook folders that Readarr and Speakarr
-  use (under `/media`). Chaptarr matches the files already there.
-- **Settings → Profiles**: create separate quality profiles for ebooks and audiobooks.
+- When a search matches exactly one book, AudioBook Bay jumps straight to that book's page, which Jackett can't parse.
+  An exact title like "project hail mary" can return 0 results while "brandon sanderson" returns 18.
+- The site changes domains. If searches start returning nothing, try another site link in Jackett: open its UI, or
+  edit `audiobookbay.json` and restart `jackett`.
+- If Cloudflare starts blocking Jackett, add FlareSolverr.
 
-### 3. Download clients
+## Still to do (needs credentials)
 
-Containers share the compose network, so use service names as hosts.
+1. **Gmail app password.** Set `EBOOK_SMTP_PASSWORD` in `docker-compose/media-services/.env` on the host, then
+   recreate the container:
 
-- **SABnzbd**: host `sabnzbd`, port `8080`. Paths match (`/downloads` in both), so no mapping is needed.
-- **qBittorrent**: host `qbittorrentvpn`, port `8484`. qBittorrent sees downloads at `/data` and Chaptarr sees them
-  at `/downloads/torrents`, so add **Settings → Download Clients → Remote Path Mappings**: host `qbittorrentvpn`,
-  remote `/data/`, local `/downloads/torrents/` (the same mapping Readarr uses).
+   ```bash
+   pct exec 100 -- bash -c 'cd /opt/compose && docker compose up -d --no-deps chaptarr'
+   ```
 
-Use the same categories Readarr and Speakarr use.
+   `driscoll.ken@gmail.com` must stay on Meg's Kindle *Approved Personal Document E-mail List*.
+2. **qBittorrent** (needed before AudioBook Bay results can download). Add it under **Settings → Download Clients →
+   + → qBittorrent**:
+   - host `192.168.5.234`, port `8484`
+   - username `kdrisc01` plus your password
+   - categories `chaptarr-ebooks` and `chaptarr-audiobooks`
 
-### 4. Prowlarr
+   In the same dialog, add a remote path mapping from `/data/` to `/downloads/torrents/`. qBittorrent sees downloads at
+   `/data` and Chaptarr sees them at `/downloads/torrents`. In Chaptarr, mappings belong to a specific download client,
+   so it can't be created before the client exists.
+3. **Audiobookshelf.** Create an API key in Audiobookshelf (**Settings → API Keys**). Then add **Settings → Connect →
+   + → AudioBookShelf**:
+   - host `192.168.5.234`, port `13378` (or host `audiobookshelf`, port `80`)
+   - map the `Audiobooks` root folder to your Audiobookshelf audiobook library
 
-In Prowlarr, go to **Settings → Apps → + → Readarr**. Chaptarr's API is Readarr-compatible.
+   Leave "write metadata.json / cover" off for now. Otherwise Chaptarr's metadata could override edits you've made in
+   Audiobookshelf.
+4. **Monitoring.** Imported books aren't monitored. Turn on monitoring for the authors and books you want Chaptarr to
+   search for.
 
-- Prowlarr server: `http://prowlarr:9696`
-- Readarr server: `http://chaptarr:8789`
-- API key: Chaptarr **Settings → General**
+Until Readarr and Speakarr are retired, don't monitor the same book in both apps, or both will download it.
 
-### 5. AudioBook Bay (via Jackett)
-
-Prowlarr has no AudioBook Bay indexer, but Jackett does.
-
-1. In Jackett (http://192.168.5.234:9117), add the **AudioBook Bay** indexer. Its default site is `audiobookbay.lu`.
-   Copy its **Torznab feed** URL and the API key.
-2. In Prowlarr, go to **Indexers → + → Generic Torznab**:
-   - URL: `http://jackett:9117/api/v2.0/indexers/audiobookbay/results/torznab/`
-   - API key: Jackett's API key
-   - Categories: `3030` (Audio/Audiobook)
-   - Turn off RSS. AudioBook Bay is scrape-only and rate-limits.
-3. Prowlarr syncs the indexer to Chaptarr.
-
-AudioBook Bay sits behind Cloudflare and changes its domain. If searches start returning nothing:
-
-- Try another site link in Jackett's indexer config.
-- If Cloudflare is blocking Jackett, add FlareSolverr.
-
-### 6. Audiobookshelf
-
-Go to **Settings → Connect → + → AudioBookShelf**:
-
-- Host: `audiobookshelf`
-- Port: `80` (the container port, not 13378)
-- API key: Audiobookshelf **Settings → API Keys**
-- Map the audiobook root folder to the Audiobookshelf library.
-
-Chaptarr then triggers a scan of just that item on each import.
-
-### 7. Email ebooks (`scripts/send-ebook.php`)
+## Email script (`scripts/send-ebook.php`)
 
 Chaptarr's built-in Email connection fires on every import, so each audiobook would also send an empty email. This
 script emails only ebook files (`epub`, `kepub`, `pdf`, `mobi`, `azw`, `azw3`), one email per file, and stays silent
 for audiobooks.
 
-Go to **Settings → Connect → + → Custom Script**:
-
-- Path: `/scripts/send-ebook.php`
-- Trigger: **On Release Import** only. Also tick **On Upgrade** if you want upgraded files re-sent.
-
-**Test** checks that the `EBOOK_*` settings are present; it doesn't send an email. Script output and errors appear in
-Chaptarr's logs at debug level.
-
-Gotchas:
-
-- **Send to Kindle**: `EBOOK_EMAIL_FROM` must be on Amazon's *Approved Personal Document E-mail List*. Amazon
-  accepts EPUB and PDF, and no longer accepts MOBI or AZW.
-- **Gmail SMTP**: needs an app password. Messages are limited to 25 MB, and base64 encoding adds about 33%, so
-  ebooks over roughly 18 MB will be rejected. The failure shows in the logs.
+**Test** in Chaptarr only checks that the `EBOOK_*` settings are present; it doesn't send an email. Script output and
+errors appear in Chaptarr's logs at debug level. Gmail limits messages to 25 MB, and base64 encoding adds about 33%,
+so ebooks over roughly 18 MB will be rejected. Amazon's Send to Kindle accepts EPUB and PDF, and no longer accepts
+MOBI or AZW.
 
 ## Retiring readarr + speakarr
 
@@ -105,5 +89,6 @@ Once Chaptarr has matched the library and grabbed a few books:
 1. Remove `readarr`, `speakarr`, `rreading-glasses` and `rreading-glasses-db` from `compose.yml`, along with
    `RREADING_DB_PASSWORD`.
 2. Remove the Readarr and Speakarr apps from Prowlarr.
-3. Optionally move Chaptarr to host port 8789.
-4. Run `docker compose up -d --remove-orphans`.
+3. Remove the SABnzbd `books`/`audiobooks` categories.
+4. Optionally move Chaptarr to host port 8789.
+5. Run `docker compose up -d --remove-orphans`.
