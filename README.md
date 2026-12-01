@@ -143,6 +143,8 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | `radarr` | linuxserver/radarr | 7878 | Movie management |
 | `readarr` | linuxserver/readarr:develop | 8787 | Book management |
 | `speakarr` | linuxserver/readarr:develop | 8788→8787 | Audiobook management |
+| `chaptarr` | chaptarr/chaptarr | 8790→8789 | Ebook + audiobook management (trial replacement for readarr/speakarr) |
+| `jackett` | linuxserver/jackett | 9117 | AudioBook Bay indexer, fed to Prowlarr as Generic Torznab |
 | `prowlarr` | linuxserver/prowlarr | 9696 | Indexer management |
 | `seerr` | seerr-team/seerr | 5055 | Media request manager |
 | `sabnzbd` | linuxserver/sabnzbd | 8080 | Usenet downloader |
