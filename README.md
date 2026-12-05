@@ -230,8 +230,24 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 | `portainer-agent` | portainer/agent | 9001 | Portainer agent |
 | `watchtower` | containrrr/watchtower | — | Auto-updates (daily 3am, Pushover notifications) |
 | `overtalking-booking` | ghcr.io/ken-driscoll/overtalking-booking | 3001 | Podcast guest booking site (`overtalking-booking.kdrisc01.uk`) — env at `/opt/appdata/overtalking-booking/.env` |
+| `frame-art-bridge` | built locally from `frame-art-bridge/` | — | Samsung Frame Art Mode ↔ Home Assistant over MQTT (see below) — env at `/opt/appdata/frame-art-bridge/.env` |
 
 Domain: `kdrisc01.uk` — managed via Cloudflare with DDNS, proxied through Cloudflare, SSL via Nginx Proxy Manager.
+
+#### frame-art-bridge (Samsung Frame Art Mode brightness fix)
+
+The living room Frame (QN55LS03BAFXZA, `192.168.4.21`, 2022 firmware) shows Art Mode much brighter than its brightness slider after switching back from TV mode. Moving the slider one step and back makes the TV re-apply the real value. Core HA's `samsungtv` integration can't see Art Mode, so `frame-art-bridge` holds the TV's art-API websocket open and publishes to the Mosquitto broker on Home Assistant (`192.168.5.240:1883`) via MQTT discovery:
+
+| HA entity | What it does |
+|---|---|
+| `binary_sensor.living_room_tv_art_mode` | On/off from the TV's own `art_mode_changed` events (re-polled every 60s) |
+| `button.living_room_tv_art_brightness_nudge` | Moves Art Mode brightness one step away from its current value and back |
+
+The HA automation **Living room TV: fix art mode brightness** (`automation.living_room_tv_fix_art_mode_brightness`) presses the button 2s after Art Mode turns on.
+
+- MQTT login: `frame-art-bridge`, defined in the Mosquitto broker app's **Logins** config. The bridge reads `MQTT_USER` / `MQTT_PASSWORD` from `/opt/appdata/frame-art-bridge/.env` (template: `frame-art-bridge/.env.example`).
+- The image is built locally (`docker compose up -d --build frame-art-bridge`), so watchtower skips it — rebuild after editing `bridge.py`.
+- The TV's Art Mode brightness sensor (`brightness_sensor_setting`) is already off; turning it off does not fix the bug.
 
 ---
 

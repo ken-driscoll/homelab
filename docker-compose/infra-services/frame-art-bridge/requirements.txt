@@ -1,0 +1,2 @@
+samsungtvws==3.0.7
+paho-mqtt==2.2.0

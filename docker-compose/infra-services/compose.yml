@@ -156,3 +156,27 @@ services:
       - /var/lib/docker/volumes:/var/lib/docker/volumes
     ports:
       - "9001:9001"
+
+  frame-art-bridge:
+    # Samsung Frame (2022) shows Art Mode much brighter than its brightness
+    # slider after switching back from TV mode; nudging the slider one step and
+    # back fixes it. This bridge exposes Art Mode and a "nudge" button to Home
+    # Assistant over MQTT; the HA automation "Living room TV: fix art mode
+    # brightness" presses the button whenever Art Mode turns on.
+    build: ./frame-art-bridge
+    image: frame-art-bridge:local
+    container_name: frame-art-bridge
+    restart: unless-stopped
+    env_file:
+      - /opt/appdata/frame-art-bridge/.env   # MQTT_USER / MQTT_PASSWORD
+    environment:
+      TZ: America/Chicago
+      TV_HOST: 192.168.4.21
+      MQTT_HOST: 192.168.5.240
+    volumes:
+      - /opt/appdata/frame-art-bridge:/data   # TV pairing token, if the TV issues one
+    mem_limit: 128m
+    labels:
+      # Locally built tag with no registry behind it — watchtower would fail
+      # to pull it every night and report it as a failure over Pushover.
+      - "com.centurylinklabs.watchtower.enable=false"
