@@ -1,1 +1,4 @@
 **/.env
+frame-token.txt
+.venv/
+__pycache__/
