@@ -35,7 +35,7 @@ MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 MQTT_USER = os.environ.get("MQTT_USER")
 MQTT_PASSWORD = os.environ.get("MQTT_PASSWORD")
 NODE_ID = os.environ.get("NODE_ID", "living_room_frame")
-DEVICE_NAME = os.environ.get("DEVICE_NAME", "Living room Frame art")
+DEVICE_NAME = os.environ.get("DEVICE_NAME", "Living room Frame")
 # HA entity_id prefix, e.g. binary_sensor.living_room_tv_art_mode
 ENTITY_PREFIX = os.environ.get("ENTITY_PREFIX", "living_room_tv")
 NUDGE_HOLD = float(os.environ.get("NUDGE_HOLD_SECONDS", "2"))
