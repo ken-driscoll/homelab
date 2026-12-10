@@ -108,6 +108,15 @@ Three `cloudflare-ddns` containers in infra-services keep `kdrisc01.uk` up to da
 
 `home.kdrisc01.uk` is the unproxied record to use as a CNAME target when pointing external domains (e.g. Namecheap) at the homelab. Proxied records can't be used as CNAME targets from outside Cloudflare because Cloudflare can't issue TLS certs for domains it doesn't manage.
 
+### Manual records (not managed by DDNS)
+
+| Record | Type | Target | Proxied | Purpose |
+|---|---|---|---|---|
+| `ha.kdrisc01.uk` | CNAME | `gaqhvzpilvmya1bszlnieiwguvscsoxi.ui.nabu.casa` | **No** | Home Assistant remote access via Nabu Casa custom domain |
+| `_acme-challenge.ha.kdrisc01.uk` | CNAME | `_acme-challenge.gaqhvzpilvmya1bszlnieiwguvscsoxi.ui.nabu.casa` | **No** | Lets HA issue/renew its own cert for `ha.kdrisc01.uk` |
+
+These override the proxied wildcard. They must stay **DNS-only**: Nabu Casa passes TLS straight through to HA, so a Cloudflare proxy would break both the connection and cert renewal. HA traffic does not go through NPM. The target hostname comes from HA → Settings → Home Assistant Cloud (also listed in system health as the cloud certificate's alternative name).
+
 ### External domains
 
 | Domain | Registrar | Points to | Notes |
