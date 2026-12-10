@@ -106,6 +106,7 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | QEMU Guest Agent | Enabled |
 | USB passthrough | 2× USB devices (host ports 1-11, 1-12) |
 | Tags | `home` |
+| External access | `https://ha.kdrisc01.uk` via Home Assistant Cloud (Nabu Casa) custom domain — not through NPM (see Network) |
 
 ---
 
@@ -287,6 +288,8 @@ Scrypted runs via Docker Compose, managed by a systemd service (`scrypted.servic
 All containers/VMs on `vmbr0` bridge (eno2), using DHCP. Network is `192.168.4.0/22`.
 
 External domain `kdrisc01.uk` uses Cloudflare proxied DDNS, with Nginx Proxy Manager on infra-services handling SSL termination and reverse proxying.
+
+Exception: `ha.kdrisc01.uk` is a manual, **unproxied** CNAME to Home Assistant's Nabu Casa remote URL (`gaqhvzpilvmya1bszlnieiwguvscsoxi.ui.nabu.casa`), plus an unproxied `_acme-challenge.ha` CNAME so HA can issue its own certificate. Traffic goes Cloudflare DNS → Nabu Casa relay → HA, with TLS terminated in HA; it never touches NPM. Both records must stay DNS-only — proxying them breaks the TLS passthrough and certificate renewal.
 
 ---
 
