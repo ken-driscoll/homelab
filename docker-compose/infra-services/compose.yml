@@ -145,6 +145,25 @@ services:
     environment:
       NODE_ENV: production
 
+  otpub:
+    # Overtalking: transcribes new episodes from Google Drive and saves an
+    # "episode packet" for Claude Duet to turn into a Libsyn draft. Source is in
+    # the overtalking-podcast repo; its publishing/deploy.sh builds this image.
+    image: otpub:local
+    pull_policy: never
+    container_name: otpub
+    restart: unless-stopped
+    env_file:
+      - /opt/appdata/otpub/.env   # written by `otpub server-login`
+    environment:
+      TZ: America/Chicago
+    volumes:
+      - /opt/appdata/otpub/data:/data
+    cpus: 4
+    mem_limit: 1536m
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"   # local image, no registry
+
   portainer-agent:
     image: portainer/agent:latest
     container_name: portainer-agent
