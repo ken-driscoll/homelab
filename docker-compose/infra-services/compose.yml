@@ -6,7 +6,7 @@ services:
     environment:
       - API_KEY=${CLOUDFLARE_API_KEY}
       - ZONE=kdrisc01.uk
-      - SUBDOMAIN=@
+      # No SUBDOMAIN: that means the root domain. "@" makes it look for "@.kdrisc01.uk" and crash.
       - PROXIED=true
       - TZ=America/Chicago
 
