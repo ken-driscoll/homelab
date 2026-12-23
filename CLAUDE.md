@@ -83,6 +83,7 @@ Run on the **Proxmox host**, not inside LXCs. `update-homelab` is installed as a
 | `map-media-uid-gid.sh <CTID>` | Run when adding a new unprivileged LXC that needs UID 1000 bind mount access |
 | `setup_samba.sh` | One-time infra-services Samba/Time Machine setup |
 | `setup-datasets-directories.sh` | One-time ZFS dataset + appdata directory scaffolding |
+| `setup-arr-mcp.sh` | One-time — connects arr-mcp to the media stack after its admin page is claimed (`--check` for a dry run) |
 | `update-downloads.sh` | Already run — one-time migration script, kept for reference |
 
 Useful installed utilities: `tail-fanlog` (streams `/var/log/fan_control.log`).
