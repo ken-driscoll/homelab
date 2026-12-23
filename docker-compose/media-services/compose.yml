@@ -191,7 +191,10 @@ services:
       - "com.centurylinklabs.watchtower.enable=false"
     restart: unless-stopped
   watchtower:
-    image: containrrr/watchtower
+    # Maintained fork: containrrr/watchtower is archived and can't talk to
+    # Docker 29. Pinned because it controls Docker; read the release notes
+    # before moving the pin.
+    image: nickfedor/watchtower:1.25.1@sha256:9d46211c4dcdb089b8a7e5245feb4be86e5c7c8ea099c13366cbd73db46106b6
     container_name: watchtower
     environment:
       TZ: "America/Chicago"
@@ -221,6 +224,8 @@ services:
         {{- end -}}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"   # pinned, see above
     restart: unless-stopped
   portainer-agent:
     image: portainer/agent:latest

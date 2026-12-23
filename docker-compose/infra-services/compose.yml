@@ -1,36 +1,24 @@
 services:
-  cloudflare-ddns-root:
-    image: oznu/cloudflare-ddns
-    container_name: cloudflare-ddns-root
+  cloudflare-ddns:
+    # Keeps the A records for all three names on our current home IP.
+    # home.kdrisc01.uk must stay unproxied (see CLAUDE.md).
+    image: favonia/cloudflare-ddns:1.18.0@sha256:345b41895a8846d74c62d30bd27e61101a754f8ab8da10c68115823883803afb
+    container_name: cloudflare-ddns
     restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
-      - API_KEY=${CLOUDFLARE_API_KEY}
-      - ZONE=kdrisc01.uk
-      # No SUBDOMAIN: that means the root domain. "@" makes it look for "@.kdrisc01.uk" and crash.
-      - PROXIED=true
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_KEY}
+      - DOMAINS=kdrisc01.uk,*.kdrisc01.uk,home.kdrisc01.uk
+      - PROXIED=is(kdrisc01.uk) || is(*.kdrisc01.uk)
+      - IP6_PROVIDER=none
       - TZ=America/Chicago
-
-  cloudflare-ddns-wildcard:
-    image: oznu/cloudflare-ddns
-    container_name: cloudflare-ddns-wildcard
-    restart: unless-stopped
-    environment:
-      - API_KEY=${CLOUDFLARE_API_KEY}
-      - ZONE=kdrisc01.uk
-      - SUBDOMAIN=*
-      - PROXIED=true
-      - TZ=America/Chicago
-
-  cloudflare-ddns-home:
-    image: oznu/cloudflare-ddns
-    container_name: cloudflare-ddns-home
-    restart: unless-stopped
-    environment:
-      - API_KEY=${CLOUDFLARE_API_KEY}
-      - ZONE=kdrisc01.uk
-      - SUBDOMAIN=home
-      - PROXIED=false
-      - TZ=America/Chicago
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"   # pinned
 
   nginx-proxy-manager:
     image: jc21/nginx-proxy-manager:latest
@@ -135,7 +123,10 @@ services:
     restart: unless-stopped
 
   watchtower:
-    image: containrrr/watchtower
+    # Maintained fork: containrrr/watchtower is archived and can't talk to
+    # Docker 29. Pinned because it controls Docker; read the release notes
+    # before moving the pin.
+    image: nickfedor/watchtower:1.25.1@sha256:9d46211c4dcdb089b8a7e5245feb4be86e5c7c8ea099c13366cbd73db46106b6
     container_name: watchtower
     environment:
       TZ: "America/Chicago"
@@ -165,6 +156,8 @@ services:
         {{- end -}}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"   # pinned, see above
     restart: unless-stopped
   
   overtalking-booking:
