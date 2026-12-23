@@ -56,6 +56,48 @@ services:
     ports:
       - 8788:8787
     restart: unless-stopped
+  chaptarr:
+    # Readarr fork that manages ebooks and audiobooks in one instance, with its
+    # own metadata service (no rreading-glasses). Running alongside readarr +
+    # speakarr during the trial; retire those once Chaptarr has matched the
+    # existing library. Setup notes: chaptarr/README.md
+    image: chaptarr/chaptarr:latest
+    container_name: chaptarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Chicago
+      # SMTP settings for scripts/send-ebook.php (Custom Script connection
+      # that emails imported ebooks — audiobook imports are skipped).
+      - EBOOK_SMTP_HOST=${EBOOK_SMTP_HOST:-}
+      - EBOOK_SMTP_PORT=${EBOOK_SMTP_PORT:-465}
+      - EBOOK_SMTP_USER=${EBOOK_SMTP_USER:-}
+      - EBOOK_SMTP_PASSWORD=${EBOOK_SMTP_PASSWORD:-}
+      - EBOOK_EMAIL_FROM=${EBOOK_EMAIL_FROM:-}
+      - EBOOK_EMAIL_TO=${EBOOK_EMAIL_TO:-}
+    volumes:
+      - /opt/appdata/chaptarr:/config
+      - /mnt/media:/media
+      - /mnt/downloads:/downloads
+      - ./chaptarr/scripts:/scripts:ro
+    ports:
+      # 8789 on the host is taken by rreading-glasses
+      - 8790:8789
+    restart: unless-stopped
+  jackett:
+    # Only here for its AudioBook Bay indexer, which Prowlarr doesn't have.
+    # Added to Prowlarr as a Generic Torznab indexer so it syncs to Chaptarr.
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: jackett
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Chicago
+    volumes:
+      - /opt/appdata/jackett:/config
+    ports:
+      - 9117:9117
+    restart: unless-stopped
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
@@ -260,13 +302,14 @@ services:
     # AppSync token (HTTP 401 on every lookup) — see upstream issue #586. main
     # hasn't moved since 2026-04-25 and :latest hasn't been rebuilt since
     # 2026-02-16, so build the one-line token fix from PR #590's fork instead.
-    # Revert to blampe/rreading-glasses:latest once #590 is merged.
+    # Goodreads also started returning fractional ratingsSum values, which fail
+    # to decode and freeze affected books at stale metadata (issue #577), so
+    # PR #585's fix is patched on top — see rreading-glasses/Dockerfile.
+    # Revert to blampe/rreading-glasses:latest once #590 and #585 are merged.
     # https://github.com/blampe/rreading-glasses/pull/590
-    build:
-      context: https://github.com/Faustvii/rreading-glasses.git#fix/update-token
-      args:
-        RGPATH: ./cmd/rggr
-    image: rreading-glasses:pr590
+    # https://github.com/blampe/rreading-glasses/pull/585
+    build: ./rreading-glasses
+    image: rreading-glasses:pr590-pr585
     container_name: rreading-glasses
     entrypoint: ["/main", "serve"]
     command:
@@ -297,3 +340,71 @@ services:
     volumes:
       - /opt/appdata/rreading-glasses-db:/var/lib/postgresql/data
     restart: unless-stopped
+  arr-mcp:
+    # MCP server for the *arr stack, Seerr, download clients and Plex (read-only
+    # until writes are enabled per service). Holds every service's API key.
+    # Port 6060 is the admin page: LAN only, never proxy it. Claude goes through
+    # mcp-gateway. Setup notes: mcp-gateway/README.md
+    image: ghcr.io/bardesss/arr-mcp:latest
+    container_name: arr-mcp
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Chicago
+    volumes:
+      - /opt/appdata/arr-mcp:/config
+    ports:
+      - 6060:6060
+    restart: unless-stopped
+  plex-mcp:
+    # MCP server for Plex: playlists, collections, watch history. Maintained fork
+    # of vladimir-tutin/plex-mcp-server. It publishes no :latest tag; :edge
+    # follows its main branch.
+    # It has NO login: anyone who can reach port 3001 controls Plex. So no
+    # published port, and its own network shared only with mcp-gateway.
+    image: ghcr.io/tdabasinskas/plex-mcp-server:edge
+    container_name: plex-mcp
+    init: true
+    environment:
+      - TZ=America/Chicago
+      - PLEX_URL=http://192.168.5.243:32400
+      - PLEX_TOKEN=${PLEX_MCP_PLEX_TOKEN:-}
+      - MCP_ALLOWED_HOSTS=plex-mcp:3001
+      # No sessions, so Claude isn't cut off when watchtower restarts it
+      - MCP_STATELESS_HTTP=true
+    networks:
+      - plex-mcp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+  mcp-gateway:
+    # The only way in from outside. 6061 = plex-mcp (token checked here),
+    # 6062 = arr-mcp's /mcp endpoint (arr-mcp checks its own token).
+    image: httpd:2.4-alpine
+    container_name: mcp-gateway
+    environment:
+      - PLEX_MCP_ACCESS_TOKEN=${PLEX_MCP_ACCESS_TOKEN:-}
+    # Refuse to start without a proper token (openssl rand -hex 32)
+    command:
+      - sh
+      - -c
+      - |
+        if ! printf %s "$$PLEX_MCP_ACCESS_TOKEN" | grep -Eq '^[0-9a-f]{64}$$'; then
+          echo "PLEX_MCP_ACCESS_TOKEN must be 64 hex characters" >&2
+          exit 1
+        fi
+        exec httpd -DFOREGROUND -f /etc/mcp-gateway/httpd.conf
+    volumes:
+      - ./mcp-gateway:/etc/mcp-gateway:ro
+    ports:
+      - 6061:6061
+      - 6062:6062
+    networks:
+      - default
+      - plex-mcp
+    restart: unless-stopped
+
+networks:
+  plex-mcp:

@@ -83,6 +83,7 @@ Run on the **Proxmox host**, not inside LXCs. `update-homelab` is installed as a
 | `map-media-uid-gid.sh <CTID>` | Run when adding a new unprivileged LXC that needs UID 1000 bind mount access |
 | `setup_samba.sh` | One-time infra-services Samba/Time Machine setup |
 | `setup-datasets-directories.sh` | One-time ZFS dataset + appdata directory scaffolding |
+| `setup-arr-mcp.sh` | One-time — connects arr-mcp to the media stack after its admin page is claimed (`--check` for a dry run) |
 | `update-downloads.sh` | Already run — one-time migration script, kept for reference |
 
 Useful installed utilities: `tail-fanlog` (streams `/var/log/fan_control.log`).
@@ -108,20 +109,31 @@ Three `cloudflare-ddns` containers in infra-services keep `kdrisc01.uk` up to da
 
 `home.kdrisc01.uk` is the unproxied record to use as a CNAME target when pointing external domains (e.g. Namecheap) at the homelab. Proxied records can't be used as CNAME targets from outside Cloudflare because Cloudflare can't issue TLS certs for domains it doesn't manage.
 
+### Manual records (not managed by DDNS)
+
+| Record | Type | Target | Proxied | Purpose |
+|---|---|---|---|---|
+| `ha.kdrisc01.uk` | CNAME | `gaqhvzpilvmya1bszlnieiwguvscsoxi.ui.nabu.casa` | **No** | Home Assistant remote access via Nabu Casa custom domain |
+| `_acme-challenge.ha.kdrisc01.uk` | CNAME | `_acme-challenge.gaqhvzpilvmya1bszlnieiwguvscsoxi.ui.nabu.casa` | **No** | Lets HA issue/renew its own cert for `ha.kdrisc01.uk` |
+
+These override the proxied wildcard. They must stay **DNS-only**: Nabu Casa passes TLS straight through to HA, so a Cloudflare proxy would break both the connection and cert renewal. HA traffic does not go through NPM. The target hostname comes from HA → Settings → Home Assistant Cloud (also listed in system health as the cloud certificate's alternative name).
+
 ### External domains
 
-| Domain | Registrar | DNS | Points to | Notes |
-|---|---|---|---|---|
-| `overtalkingpod.party` | Namecheap | Cloudflare | Cloudflare Redirect Rule → `https://overtalkingpod.libsyn.com/` (301) | Apex + `www` are proxied A records to `192.0.2.1` — a dummy IP that exists only so the redirect rule fires at the edge |
-| `booking.overtalkingpod.party` | Namecheap | Cloudflare | CNAME → `home.kdrisc01.uk` → NPM → `overtalking-booking:3001` | Must stay **DNS only** (unproxied) or NPM's Let's Encrypt renewal breaks. Google OAuth credentials must include this domain |
+| Domain | Registrar | Points to | Notes |
+|---|---|---|---|
+| `overtalkingpod.party`, `www.overtalkingpod.party` | Namecheap | Cloudflare redirect rule (`libsyn`) → 301 to `https://overtalkingpod.libsyn.com/` | HTTP and HTTPS. The proxied A records point at `192.0.2.1`, a placeholder: Cloudflare answers the redirect, so there is no origin server |
+| `booking.overtalkingpod.party` | Namecheap | CNAME (DNS-only) → `home.kdrisc01.uk` → NPM → `overtalking-booking:3001` | Must stay DNS-only (unproxied) or NPM's Let's Encrypt renewal breaks. Google OAuth credentials must include this domain |
 
-`overtalkingpod.party` uses Cloudflare nameservers (a separate zone from `kdrisc01.uk`) rather than Namecheap BasicDNS. It was migrated because Namecheap's URL Forwarding serves HTTP only — port 443 on their forwarder is closed — and browsers now upgrade typed bare domains to HTTPS by default, so the redirect stopped resolving for visitors. Cloudflare terminates TLS at the edge and issues the cert automatically.
+`overtalkingpod.party` is registered at Namecheap, but its nameservers point to Cloudflare. Manage its DNS records and redirect in the Cloudflare dashboard, not at Namecheap.
 
-Moving the nameservers also disabled Namecheap Email Forwarding (the `eforward*.registrar-servers.com` MX records), which only works on Namecheap BasicDNS. Cloudflare Email Routing replaces it if mail on this domain is ever needed.
+It was migrated because Namecheap's URL Forwarding serves HTTP only — port 443 on their forwarder is closed — and browsers now upgrade typed bare domains to HTTPS by default, so the redirect stopped resolving for visitors. Cloudflare terminates TLS at the edge and issues the cert automatically.
+
+Moving the nameservers also disabled Namecheap Email Forwarding (the `eforward*.registrar-servers.com` MX records), which only works on Namecheap BasicDNS. Those MX records and the SPF TXT record were removed; Cloudflare Email Routing replaces them if mail on this domain is ever needed.
 
 ### Adding a new external domain
 
-1. Add a CNAME in the registrar pointing the subdomain to `home.kdrisc01.uk`
+1. Add a CNAME wherever the domain's DNS is hosted (Cloudflare or the registrar) pointing the subdomain to `home.kdrisc01.uk`
 2. Add a proxy host in NPM ([http://192.168.5.235:81](http://192.168.5.235:81)) with Let's Encrypt SSL
 3. If the service uses Google OAuth, add the new domain to the authorized origins/redirect URIs in [Google Cloud Console](https://console.cloud.google.com) → APIs & Services → Credentials
 

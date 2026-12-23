@@ -106,6 +106,7 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | QEMU Guest Agent | Enabled |
 | USB passthrough | 2× USB devices (host ports 1-11, 1-12) |
 | Tags | `home` |
+| External access | `https://ha.kdrisc01.uk` via Home Assistant Cloud (Nabu Casa) custom domain — not through NPM (see Network) |
 
 ---
 
@@ -116,9 +117,9 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | Property | Value |
 |---|---|
 | IP | `192.168.5.234` (DHCP) |
-| RAM | 4 GB |
+| RAM | 8 GB (raised from 4 GB — Chaptarr's first library scan OOM-killed at ~2 GB) |
 | Root disk | 32 GB (core ZFS) |
-| Swap | 512 MB |
+| Swap | 1 GB |
 | OS | Debian |
 | Start on boot | Yes |
 | Features | `nesting=1` (Docker support) |
@@ -143,6 +144,8 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | `radarr` | linuxserver/radarr | 7878 | Movie management |
 | `readarr` | linuxserver/readarr:develop | 8787 | Book management |
 | `speakarr` | linuxserver/readarr:develop | 8788→8787 | Audiobook management |
+| `chaptarr` | chaptarr/chaptarr | 8790→8789 | Ebook + audiobook management (trial replacement for readarr/speakarr) |
+| `jackett` | linuxserver/jackett | 9117 | AudioBook Bay indexer, added directly to Chaptarr as Torznab |
 | `prowlarr` | linuxserver/prowlarr | 9696 | Indexer management |
 | `seerr` | seerr-team/seerr | 5055 | Media request manager |
 | `sabnzbd` | linuxserver/sabnzbd | 8080 | Usenet downloader |
@@ -150,6 +153,9 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | `bazarr` | linuxserver/bazarr | 6767 | Subtitle management |
 | `audiobookshelf` | advplyr/audiobookshelf | 13378→80 | Audiobook server |
 | `tautulli` | linuxserver/tautulli | 8181 | Plex stats/monitoring |
+| `arr-mcp` | bardesss/arr-mcp | 6060 (admin page, LAN only) | MCP server: lets Claude use the *arr stack ([setup](docker-compose/media-services/mcp-gateway/README.md)) |
+| `plex-mcp` | tdabasinskas/plex-mcp-server:edge | — (has no login; via `mcp-gateway` only) | MCP server: lets Claude use Plex |
+| `mcp-gateway` | httpd:2.4-alpine | 6061 (plex-mcp), 6062 (arr-mcp) | Token check and path filter in front of the MCP servers |
 | `homarr` | homarr-labs/homarr | 7575 | Dashboard |
 | `homepage` | gethomepage/homepage | 3000 | Dashboard (kdrisc01.uk) |
 | `cadvisor` | gcr.io/cadvisor/cadvisor | 9292→8080 | Container metrics |
@@ -228,8 +234,24 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 | `portainer-agent` | portainer/agent | 9001 | Portainer agent |
 | `watchtower` | containrrr/watchtower | — | Auto-updates (daily 3am, Pushover notifications) |
 | `overtalking-booking` | ghcr.io/ken-driscoll/overtalking-booking | 3001 | Podcast guest booking site (`overtalking-booking.kdrisc01.uk`) — env at `/opt/appdata/overtalking-booking/.env` |
+| `frame-art-bridge` | built locally from `frame-art-bridge/` | — | Samsung Frame Art Mode ↔ Home Assistant over MQTT (see below) — env at `/opt/appdata/frame-art-bridge/.env` |
 
 Domain: `kdrisc01.uk` — managed via Cloudflare with DDNS, proxied through Cloudflare, SSL via Nginx Proxy Manager.
+
+#### frame-art-bridge (Samsung Frame Art Mode brightness fix)
+
+The living room Frame (QN55LS03BAFXZA, `192.168.4.21`, 2022 firmware) shows Art Mode much brighter than its brightness slider after switching back from TV mode. Moving the slider one step and back makes the TV re-apply the real value. Core HA's `samsungtv` integration can't see Art Mode, so `frame-art-bridge` holds the TV's art-API websocket open and publishes to the Mosquitto broker on Home Assistant (`192.168.5.240:1883`) via MQTT discovery:
+
+| HA entity | What it does |
+|---|---|
+| `binary_sensor.living_room_tv_art_mode` | On/off from the TV's own `art_mode_changed` events (re-polled every 60s) |
+| `button.living_room_tv_art_brightness_nudge` | Moves Art Mode brightness one step away from its current value and back |
+
+The HA automation **Living room TV: fix art mode brightness** (`automation.living_room_tv_fix_art_mode_brightness`) presses the button 2s after Art Mode turns on.
+
+- MQTT login: `frame-art-bridge`, defined in the Mosquitto broker app's **Logins** config. The bridge reads `MQTT_USER` / `MQTT_PASSWORD` from `/opt/appdata/frame-art-bridge/.env` (template: `frame-art-bridge/.env.example`).
+- The image is built locally (`docker compose up -d --build frame-art-bridge`), so watchtower skips it — rebuild after editing `bridge.py`.
+- The TV's Art Mode brightness sensor (`brightness_sensor_setting`) is already off; turning it off does not fix the bug.
 
 ---
 
@@ -269,6 +291,8 @@ Scrypted runs via Docker Compose, managed by a systemd service (`scrypted.servic
 All containers/VMs on `vmbr0` bridge (eno2), using DHCP. Network is `192.168.4.0/22`.
 
 External domain `kdrisc01.uk` uses Cloudflare proxied DDNS, with Nginx Proxy Manager on infra-services handling SSL termination and reverse proxying.
+
+Exception: `ha.kdrisc01.uk` is a manual, **unproxied** CNAME to Home Assistant's Nabu Casa remote URL (`gaqhvzpilvmya1bszlnieiwguvscsoxi.ui.nabu.casa`), plus an unproxied `_acme-challenge.ha` CNAME so HA can issue its own certificate. Traffic goes Cloudflare DNS → Nabu Casa relay → HA, with TLS terminated in HA; it never touches NPM. Both records must stay DNS-only — proxying them breaks the TLS passthrough and certificate renewal.
 
 ---
 
