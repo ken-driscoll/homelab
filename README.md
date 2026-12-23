@@ -10,7 +10,7 @@
 |---|---|
 | Hostname | `pve` |
 | IP | `192.168.4.41` |
-| Proxmox Version | 8.4.1 |
+| Proxmox Version | 9.3.1 |
 | Kernel | 6.8.12-10-pve |
 | CPU | Intel Xeon E3-1245 v6 @ 3.70GHz (4 cores / 8 threads) |
 | RAM | 64 GB |
@@ -160,7 +160,7 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | `homepage` | gethomepage/homepage | 3000 | Dashboard (kdrisc01.uk) |
 | `cadvisor` | gcr.io/cadvisor/cadvisor | 9292→8080 | Container metrics |
 | `portainer-agent` | portainer/agent | 9001 | Portainer agent |
-| `watchtower` | containrrr/watchtower | — | Auto-updates (daily 3am, Pushover notifications) |
+| `watchtower` | nickfedor/watchtower (pinned) | — | Auto-updates (daily 3am, Pushover notifications) |
 
 All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 
@@ -178,7 +178,7 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 | Start on boot | Yes |
 | Features | `nesting=1` |
 | Tags | `media` |
-| GPU passthrough | `/dev/dri/card0` (gid=44), `/dev/dri/renderD128` (gid=104) — hardware transcoding |
+| GPU passthrough | `/dev/dri/renderD128` (gid=104) — hardware transcoding |
 
 **Mount Points:**
 
@@ -226,14 +226,13 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 |---|---|---|---|
 | `nginx-proxy-manager` | jc21/nginx-proxy-manager | 80, 81 (admin), 443 | Reverse proxy + SSL |
 | `npm-mcp` | euisuh/nginx-proxy-manager-mcp (pinned) | — (via NPM only) | MCP server: lets Claude add and change NPM hosts ([setup](docker-compose/infra-services/npm-mcp/README.md)) |
-| `cloudflare-ddns-root` | oznu/cloudflare-ddns | — | DDNS for `kdrisc01.uk` (proxied) |
-| `cloudflare-ddns-wildcard` | oznu/cloudflare-ddns | — | DDNS for `*.kdrisc01.uk` (proxied) |
+| `cloudflare-ddns` | favonia/cloudflare-ddns (pinned) | — | DDNS for `kdrisc01.uk` and `*.kdrisc01.uk` (proxied), `home.kdrisc01.uk` (unproxied) |
 | `prometheus` | prom/prometheus | 9191→9090 | Metrics collection |
 | `influxdb` | influxdb:2 | 8086 | Time-series DB (org: homelab, bucket: proxmox, 90d retention) |
 | `grafana` | grafana/grafana | 3000 | Metrics dashboards |
 | `cadvisor` | gcr.io/cadvisor/cadvisor | 9292→8080 | Container metrics |
 | `portainer-agent` | portainer/agent | 9001 | Portainer agent |
-| `watchtower` | containrrr/watchtower | — | Auto-updates (daily 3am, Pushover notifications) |
+| `watchtower` | nickfedor/watchtower (pinned) | — | Auto-updates (daily 3am, Pushover notifications) |
 | `overtalking-booking` | ghcr.io/ken-driscoll/overtalking-booking | 3001 | Podcast guest booking site (`overtalking-booking.kdrisc01.uk`) — env at `/opt/appdata/overtalking-booking/.env` |
 | `frame-art-bridge` | built locally from `frame-art-bridge/` | — | Samsung Frame Art Mode ↔ Home Assistant over MQTT (see below) — env at `/opt/appdata/frame-art-bridge/.env` |
 
@@ -303,7 +302,7 @@ Exception: `ha.kdrisc01.uk` is a manual, **unproxied** CNAME to Home Assistant's
 - App configs backed up to `tank/app-configs-backup`
 - Docker containers auto-updated daily at 3am via Watchtower (both LXCs) with Pushover notifications
 - ZFS scrubs run weekly (last clean scrub: April 12, 2026)
-- **Sanoid** runs ZFS snapshots hourly via cron (`5 * * * *`) — `core/app-configs` (24h/7d/2m retention) and `tank/media` (7d retention)
+- **Sanoid** runs ZFS snapshots hourly via cron (`5 * * * *`) — `core/app-configs` and its child datasets (24h/7d/2m retention) and `tank/media` (7d retention)
 
 ---
 

@@ -88,7 +88,7 @@ Run on the **Proxmox host**, not inside LXCs. `update-homelab` is installed as a
 
 Useful installed utilities: `tail-fanlog` (streams `/var/log/fan_control.log`).
 
-**Sanoid** manages ZFS snapshots, running every hour via cron. Config at `/etc/sanoid/sanoid.conf` — snapshots `core/app-configs` and `tank/media`.
+**Sanoid** manages ZFS snapshots, running every hour via cron. Config at `/etc/sanoid/sanoid.conf` — snapshots `core/app-configs` and `tank/media`. `core/app-configs` must keep `recursive = yes`: the app data lives in its child datasets, and without it they get no snapshots at all. vzdump skips them too, because they're bind mounts.
 
 ## LXC Setup Scripts (`lxc-scripts/`)
 
@@ -99,15 +99,17 @@ Interactive scripts run on the Proxmox host to provision new LXC containers:
 
 ## DNS & External Domains
 
-Three `cloudflare-ddns` containers in infra-services keep `kdrisc01.uk` up to date:
+One `cloudflare-ddns` container ([favonia/cloudflare-ddns](https://github.com/favonia/cloudflare-ddns)) in infra-services keeps these records on the current home IP. The names are in its `DOMAINS` setting:
 
-| Container | Record | Proxied | Purpose |
-|---|---|---|---|
-| `cloudflare-ddns-root` | `kdrisc01.uk` (@) | Yes | Root domain |
-| `cloudflare-ddns-wildcard` | `*.kdrisc01.uk` | Yes | All subdomains |
-| `cloudflare-ddns-home` | `home.kdrisc01.uk` | **No** | CNAME target for external domains |
+| Record | Proxied | Purpose |
+|---|---|---|
+| `kdrisc01.uk` (@) | Yes | Root domain |
+| `*.kdrisc01.uk` | Yes | All subdomains |
+| `home.kdrisc01.uk` | **No** | CNAME target for external domains |
 
 `home.kdrisc01.uk` is the unproxied record to use as a CNAME target when pointing external domains (e.g. Namecheap) at the homelab. Proxied records can't be used as CNAME targets from outside Cloudflare because Cloudflare can't issue TLS certs for domains it doesn't manage.
+
+`PROXIED` only applies to records the container creates. To change the proxy setting of an existing record, use the Cloudflare dashboard.
 
 ### Manual records (not managed by DDNS)
 
