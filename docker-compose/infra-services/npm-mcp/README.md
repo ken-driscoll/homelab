@@ -29,7 +29,8 @@ Do these in order.
    | SSL Certificates | Manage |
    | Access Lists | View only |
    | Redirection Hosts | View only |
-   | 404 Hosts, Streams | Hidden |
+   | Streams | View only (listing expiring certificates fails without it) |
+   | 404 Hosts | Hidden |
 
    Don't turn on two-factor sign-in for this user; the server can't answer it.
 2. **Add the secrets** to `docker-compose/infra-services/.env` on the Proxmox host: `NPM_MCP_EMAIL`, `NPM_MCP_PASSWORD`
