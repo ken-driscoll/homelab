@@ -122,12 +122,14 @@ These override the proxied wildcard. They must stay **DNS-only**: Nabu Casa pass
 
 | Domain | Registrar | Points to | Notes |
 |---|---|---|---|
-| `overtalkingpod.party` | Namecheap | Namecheap URL redirect → libsyn | HTTP only — Namecheap redirect doesn't support HTTPS |
-| `booking.overtalkingpod.party` | Namecheap | CNAME → `home.kdrisc01.uk` → NPM → `overtalking-booking:3001` | Google OAuth credentials must include this domain |
+| `overtalkingpod.party`, `www.overtalkingpod.party` | Namecheap | Cloudflare redirect rule (`libsyn`) → 301 to `https://overtalkingpod.libsyn.com/` | HTTP and HTTPS. The proxied A records point at `192.0.2.1`, a placeholder: Cloudflare answers the redirect, so there is no origin server |
+| `booking.overtalkingpod.party` | Namecheap | CNAME (DNS-only) → `home.kdrisc01.uk` → NPM → `overtalking-booking:3001` | Google OAuth credentials must include this domain |
+
+`overtalkingpod.party` is registered at Namecheap, but its nameservers point to Cloudflare. Manage its DNS records and redirect in the Cloudflare dashboard, not at Namecheap.
 
 ### Adding a new external domain
 
-1. Add a CNAME in the registrar pointing the subdomain to `home.kdrisc01.uk`
+1. Add a CNAME wherever the domain's DNS is hosted (Cloudflare or the registrar) pointing the subdomain to `home.kdrisc01.uk`
 2. Add a proxy host in NPM ([http://192.168.5.235:81](http://192.168.5.235:81)) with Let's Encrypt SSL
 3. If the service uses Google OAuth, add the new domain to the authorized origins/redirect URIs in [Google Cloud Console](https://console.cloud.google.com) → APIs & Services → Credentials
 
