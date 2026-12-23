@@ -153,6 +153,9 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | `bazarr` | linuxserver/bazarr | 6767 | Subtitle management |
 | `audiobookshelf` | advplyr/audiobookshelf | 13378→80 | Audiobook server |
 | `tautulli` | linuxserver/tautulli | 8181 | Plex stats/monitoring |
+| `arr-mcp` | bardesss/arr-mcp | 6060 (admin page, LAN only) | MCP server: lets Claude use the *arr stack ([setup](docker-compose/media-services/mcp-gateway/README.md)) |
+| `plex-mcp` | tdabasinskas/plex-mcp-server:edge | — (has no login; via `mcp-gateway` only) | MCP server: lets Claude use Plex |
+| `mcp-gateway` | httpd:2.4-alpine | 6061 (plex-mcp), 6062 (arr-mcp) | Token check and path filter in front of the MCP servers |
 | `homarr` | homarr-labs/homarr | 7575 | Dashboard |
 | `homepage` | gethomepage/homepage | 3000 | Dashboard (kdrisc01.uk) |
 | `cadvisor` | gcr.io/cadvisor/cadvisor | 9292→8080 | Container metrics |

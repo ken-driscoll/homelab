@@ -340,3 +340,71 @@ services:
     volumes:
       - /opt/appdata/rreading-glasses-db:/var/lib/postgresql/data
     restart: unless-stopped
+  arr-mcp:
+    # MCP server for the *arr stack, Seerr, download clients and Plex (read-only
+    # until writes are enabled per service). Holds every service's API key.
+    # Port 6060 is the admin page: LAN only, never proxy it. Claude goes through
+    # mcp-gateway. Setup notes: mcp-gateway/README.md
+    image: ghcr.io/bardesss/arr-mcp:latest
+    container_name: arr-mcp
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Chicago
+    volumes:
+      - /opt/appdata/arr-mcp:/config
+    ports:
+      - 6060:6060
+    restart: unless-stopped
+  plex-mcp:
+    # MCP server for Plex: playlists, collections, watch history. Maintained fork
+    # of vladimir-tutin/plex-mcp-server. It publishes no :latest tag; :edge
+    # follows its main branch.
+    # It has NO login: anyone who can reach port 3001 controls Plex. So no
+    # published port, and its own network shared only with mcp-gateway.
+    image: ghcr.io/tdabasinskas/plex-mcp-server:edge
+    container_name: plex-mcp
+    init: true
+    environment:
+      - TZ=America/Chicago
+      - PLEX_URL=http://192.168.5.243:32400
+      - PLEX_TOKEN=${PLEX_MCP_PLEX_TOKEN:-}
+      - MCP_ALLOWED_HOSTS=plex-mcp:3001
+      # No sessions, so Claude isn't cut off when watchtower restarts it
+      - MCP_STATELESS_HTTP=true
+    networks:
+      - plex-mcp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+  mcp-gateway:
+    # The only way in from outside. 6061 = plex-mcp (token checked here),
+    # 6062 = arr-mcp's /mcp endpoint (arr-mcp checks its own token).
+    image: httpd:2.4-alpine
+    container_name: mcp-gateway
+    environment:
+      - PLEX_MCP_ACCESS_TOKEN=${PLEX_MCP_ACCESS_TOKEN:-}
+    # Refuse to start without a proper token (openssl rand -hex 32)
+    command:
+      - sh
+      - -c
+      - |
+        if ! printf %s "$$PLEX_MCP_ACCESS_TOKEN" | grep -Eq '^[0-9a-f]{64}$$'; then
+          echo "PLEX_MCP_ACCESS_TOKEN must be 64 hex characters" >&2
+          exit 1
+        fi
+        exec httpd -DFOREGROUND -f /etc/mcp-gateway/httpd.conf
+    volumes:
+      - ./mcp-gateway:/etc/mcp-gateway:ro
+    ports:
+      - 6061:6061
+      - 6062:6062
+    networks:
+      - default
+      - plex-mcp
+    restart: unless-stopped
+
+networks:
+  plex-mcp:
