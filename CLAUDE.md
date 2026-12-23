@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 docker-compose/
   infra-services/compose.yml      # LXC 110 (192.168.5.235) — nginx-proxy-manager, cloudflare-ddns, prometheus, grafana, overtalking-booking, etc.
-  infra-services/.env.example     # Documents CLOUDFLARE_API_KEY; actual .env is gitignored
+  infra-services/.env.example     # Documents CLOUDFLARE_API_KEY and the npm-mcp secrets; actual .env is gitignored
   media-services/compose.yml      # LXC 100 (192.168.5.234) — sonarr, radarr, sabnzbd, plex tooling, etc.
   prometheus.yml                  # Prometheus scrape config (node_exporter, smartctl, cAdvisor)
   raspberrypi/compose.yml         # Optional Raspberry Pi stack (Portainer + Uptime Kuma)
