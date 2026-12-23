@@ -35,7 +35,9 @@ Do these in order.
    ```
 
 4. **Claim arr-mcp right away** at http://192.168.5.234:6060. Until you do, whoever opens the page first owns it.
-   Add each service with its URL (`http://192.168.5.234:<port>`, Plex is `http://192.168.5.243:32400`) and API key.
+   Then run `helper-scripts/setup-arr-mcp.sh` on the Proxmox host (`--check` tests the keys without changing anything).
+   It connects Sonarr, Radarr, Prowlarr, Bazarr, Seerr, SABnzbd and Plex, all read-only, keeping their keys in
+   `/core/app-configs/media-services/arr-mcp/secrets/`. If an app's key changes, update its file there and restart arr-mcp.
    Leave writes off for now. On the Access page, create a token for Claude with the `read` tier. Tokens expire after
    90 days by default.
 5. **Check the locks** from any LAN machine. Expect 403, 403, 401:
@@ -49,8 +51,10 @@ Do these in order.
 6. **Restrict both hostnames in Cloudflare before they exist in NPM.** Add a WAF custom rule with action Block:
 
    ```
-   (http.host in {"plex-mcp.kdrisc01.uk" "arr-mcp.kdrisc01.uk"} and not ip.src in {160.79.104.0/21 153.61.208.0/20})
+   (http.host in {"plex-mcp.kdrisc01.uk" "arr-mcp.kdrisc01.uk"} and not ip.src in {160.79.104.0/21 153.61.208.0/20} and not starts_with(http.request.uri.path, "/.well-known/acme-challenge/"))
    ```
+
+   The last part lets Let's Encrypt issue and renew the certificates. NPM answers that path itself.
 
    Those are [Anthropic's outbound ranges](https://platform.claude.com/docs/en/api/ip-addresses), shared by all its
    customers, so this is an extra layer and the tokens are the real lock. It also doesn't cover someone connecting
