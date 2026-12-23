@@ -225,6 +225,7 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 | Container | Image | Port | Purpose |
 |---|---|---|---|
 | `nginx-proxy-manager` | jc21/nginx-proxy-manager | 80, 81 (admin), 443 | Reverse proxy + SSL |
+| `npm-mcp` | euisuh/nginx-proxy-manager-mcp (pinned) | — (via NPM only) | MCP server: lets Claude add and change NPM hosts ([setup](docker-compose/infra-services/npm-mcp/README.md)) |
 | `cloudflare-ddns-root` | oznu/cloudflare-ddns | — | DDNS for `kdrisc01.uk` (proxied) |
 | `cloudflare-ddns-wildcard` | oznu/cloudflare-ddns | — | DDNS for `*.kdrisc01.uk` (proxied) |
 | `prometheus` | prom/prometheus | 9191→9090 | Metrics collection |

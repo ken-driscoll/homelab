@@ -48,6 +48,39 @@ services:
       - /opt/appdata/npm:/data
       - /opt/appdata/letsencrypt:/etc/letsencrypt
 
+  npm-mcp:
+    # MCP server: lets Claude add and change Nginx Proxy Manager hosts and
+    # certificates. Setup: npm-mcp/README.md
+    # Pinned to the commit we reviewed (58b356f, unreleased 0.7.0). :latest is
+    # 0.6.0, which can't request certificates from NPM 2.13+ and has no
+    # Streamable HTTP. It can change everything we expose, so read the changes
+    # before moving the pin.
+    image: ghcr.io/euisuh/nginx-proxy-manager-mcp:master@sha256:dc853ad66006f6784cd19a0cf7378aaa97ad2d3b8f3fa1bdf05e09f4fee7fc94
+    container_name: npm-mcp
+    restart: unless-stopped
+    init: true
+    # No published port: only NPM and this stack can reach npm-mcp:8000.
+    environment:
+      - TZ=America/Chicago
+      - NPM_URL=http://nginx-proxy-manager:81
+      - NPM_EMAIL=${NPM_MCP_EMAIL:-}
+      - NPM_PASSWORD=${NPM_MCP_PASSWORD:-}
+      - MCP_TRANSPORT=http
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8000
+      # It won't start without this token
+      - MCP_BEARER_TOKEN=${NPM_MCP_ACCESS_TOKEN:-}
+      - MCP_ALLOWED_HOSTS=npm-mcp.kdrisc01.uk
+      # No sessions, so Claude isn't cut off when the container restarts
+      - FASTMCP_STATELESS_HTTP=true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"   # pinned, see above
+
   prometheus:
     image: prom/prometheus:latest
     container_name: prometheus
