@@ -239,7 +239,7 @@ services:
     ports:
       - "9001:9001"
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:latest
+    image: ghcr.io/google/cadvisor:latest
     container_name: cadvisor
     privileged: true
     ports:

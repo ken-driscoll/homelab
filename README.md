@@ -158,7 +158,7 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 | `mcp-gateway` | httpd:2.4-alpine | 6061 (plex-mcp), 6062 (arr-mcp) | Token check and path filter in front of the MCP servers |
 | `homarr` | homarr-labs/homarr | 7575 | Dashboard |
 | `homepage` | gethomepage/homepage | 3000 | Dashboard (kdrisc01.uk) |
-| `cadvisor` | gcr.io/cadvisor/cadvisor | 9292→8080 | Container metrics |
+| `cadvisor` | ghcr.io/google/cadvisor | 9292→8080 | Container metrics |
 | `portainer-agent` | portainer/agent | 9001 | Portainer agent |
 | `watchtower` | nickfedor/watchtower (pinned) | — | Auto-updates (daily 3am, Pushover notifications) |
 
@@ -230,7 +230,7 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 | `prometheus` | prom/prometheus | 9191→9090 | Metrics collection |
 | `influxdb` | influxdb:2 | 8086 | Time-series DB (org: homelab, bucket: proxmox, 90d retention) |
 | `grafana` | grafana/grafana | 3000 | Metrics dashboards |
-| `cadvisor` | gcr.io/cadvisor/cadvisor | 9292→8080 | Container metrics |
+| `cadvisor` | ghcr.io/google/cadvisor | 9292→8080 | Container metrics |
 | `portainer-agent` | portainer/agent | 9001 | Portainer agent |
 | `watchtower` | nickfedor/watchtower (pinned) | — | Auto-updates (daily 3am, Pushover notifications) |
 | `overtalking-booking` | ghcr.io/ken-driscoll/overtalking-booking | 3001 | Podcast guest booking site (`overtalking-booking.kdrisc01.uk`) — env at `/opt/appdata/overtalking-booking/.env` |
