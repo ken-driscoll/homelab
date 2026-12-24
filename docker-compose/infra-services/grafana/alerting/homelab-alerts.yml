@@ -1,0 +1,198 @@
+# Grafana alert rules, loaded at startup. Edit here, not in the Grafana UI.
+# homelab_* metrics come from helper-scripts/homelab-metrics.sh and backup-app-configs.sh.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: homelab
+    folder: Homelab
+    interval: 1m
+    rules:
+      - uid: homelab-pool-health
+        title: ZFS pool has a problem
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: eemwkyhf4jksgd
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'homelab_zpool_healthy'
+          - refId: C
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: NoData
+        execErrState: Error
+        for: 10m
+        annotations:
+          summary: 'Pool {{ $labels.zpool }} is not healthy'
+          description: 'Run: zpool status -v {{ $labels.zpool }}'
+      - uid: homelab-pool-space
+        title: ZFS pool is filling up
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: eemwkyhf4jksgd
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'homelab_zpool_used_percent'
+          - refId: C
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [80] }
+        noDataState: NoData
+        execErrState: Error
+        for: 30m
+        annotations:
+          summary: 'Pool {{ $labels.zpool }} is over 80% full'
+          description: 'ZFS slows down as a pool fills. Free some space or add disks.'
+      - uid: homelab-disk-space
+        title: System disk is filling up
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: eemwkyhf4jksgd
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: '100 * node_filesystem_avail_bytes{mountpoint=~"/|/boot/efi|/core/subvol-[0-9]+-disk-[0-9]+"} / node_filesystem_size_bytes{mountpoint=~"/|/boot/efi|/core/subvol-[0-9]+-disk-[0-9]+"}'
+          - refId: C
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [15] }
+        noDataState: NoData
+        execErrState: Error
+        for: 30m
+        annotations:
+          summary: '{{ $labels.mountpoint }} on the Proxmox host has under 15% free'
+          description: 'subvol-<ID>-disk-<N> is the system disk of that LXC.'
+      - uid: homelab-guest-backup
+        title: Guest backup is late
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: eemwkyhf4jksgd
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: '(time() - homelab_vzdump_last_success_timestamp_seconds) / 3600'
+          - refId: C
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+        noDataState: NoData
+        execErrState: Error
+        for: 15m
+        annotations:
+          summary: 'Guest {{ $labels.guest }} has no backup from the last 30 hours'
+          description: 'Check the backup job''s task log in Proxmox.'
+      - uid: homelab-app-data-backup
+        title: App data copy is late
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: eemwkyhf4jksgd
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: '(time() - homelab_app_configs_backup_success_timestamp_seconds) / 3600'
+          - refId: C
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+        noDataState: NoData
+        execErrState: Error
+        for: 15m
+        annotations:
+          summary: 'core/app-configs has not been copied to tank in the last 30 hours'
+          description: 'Run /usr/local/sbin/backup-app-configs.sh on the Proxmox host and read the error.'
+      - uid: homelab-container-stopped
+        title: Container stopped
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: eemwkyhf4jksgd
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: '(count by (name, instance) (count_over_time(container_last_seen{name!="", name!~".*-test"}[6h])) unless count by (name, instance) (container_last_seen{name!=""})) and on (instance) (up{job=~".*-docker"} == 1)'
+          - refId: C
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        annotations:
+          summary: 'Container {{ $labels.name }} is not running'
+          description: 'It was running in the last 6 hours. 192.168.5.234 is media-services, 192.168.5.235 is infra-services.'
+      - uid: homelab-target-down
+        title: Monitoring target is down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: eemwkyhf4jksgd
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'up'
+          - refId: C
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: 'Prometheus can''t reach {{ $labels.job }} ({{ $labels.instance }})'
+          description: 'Other alerts that depend on this target can''t fire until it is back.'

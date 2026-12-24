@@ -51,17 +51,20 @@ Key datasets:
 | Used | ~23 TB |
 | Health | ONLINE — 0 errors |
 
-Used for: media library, Time Machine backups, Proxmox backups.
+Used for: media library, personal files, Proxmox backups, and the nightly copy of the app data. `lz4` compression is on.
 
 Key datasets:
 
 | Dataset | Mount | Purpose |
 |---|---|---|
 | `tank/media` | `/tank/media` | Main media library (16.2 TB) |
+| `tank/personal` | `/tank/personal` | Photos and video projects; Samba share `personal` |
 | `tank/timemachine/kens-mac` | `/tank/timemachine/kens-mac` | Time Machine — Ken's Mac (1 TB quota) |
 | `tank/timemachine/megs-mac` | `/tank/timemachine/megs-mac` | Time Machine — Meg's Mac (1 TB quota) |
-| `tank/proxmox-backups` | `/tank/proxmox-backups` | Proxmox VM/LXC backups (283 GB) |
-| `tank/app-configs-backup` | `/tank/app-configs-backup` | App config backups |
+| `tank/backups/vzdump` | `/tank/backups/vzdump` | Proxmox VM/LXC backups (the `backups` storage) |
+| `tank/backups/app-configs` | — (not mounted, read-only) | Nightly copy of `core/app-configs` |
+| `tank/backups/host` | `/tank/backups/host` | Proxmox host config backups |
+| `tank/app-configs-backup` | `/tank/app-configs-backup` | App configs from the old TrueNAS setup; no longer updated |
 
 ### `local` — Proxmox Dir
 
@@ -69,7 +72,7 @@ OS-level directory at the Proxmox root partition. Holds ISOs, CT templates, smal
 
 ### `backups` — Dir
 
-2 TB backup directory (~298 MB used).
+`/tank/backups/vzdump`, with a 2 TB quota. `is_mountpoint` is set, so backups fail instead of filling the system disk if `tank` isn't mounted.
 
 ---
 
@@ -219,6 +222,7 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 | `/tank/timemachine` | `/mnt/timemachine` | Time Machine shares |
 | `/core/downloads` | `/mnt/downloads` | Download staging |
 | `/tank/media` | `/mnt/media` | Media library |
+| `/tank/personal` | `/mnt/personal` | Photos and video projects |
 
 #### Docker Services
 
@@ -229,7 +233,7 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 | `cloudflare-ddns` | favonia/cloudflare-ddns (pinned) | — | DDNS for `kdrisc01.uk` and `*.kdrisc01.uk` (proxied), `home.kdrisc01.uk` (unproxied) |
 | `prometheus` | prom/prometheus | 9191→9090 | Metrics collection |
 | `influxdb` | influxdb:2 | 8086 | Time-series DB (org: homelab, bucket: proxmox, 90d retention) |
-| `grafana` | grafana/grafana | 3000 | Metrics dashboards |
+| `grafana` | grafana/grafana | 3000 | Metrics dashboards and alerts |
 | `cadvisor` | ghcr.io/google/cadvisor | 9292→8080 | Container metrics |
 | `portainer-agent` | portainer/agent | 9001 | Portainer agent |
 | `watchtower` | nickfedor/watchtower (pinned) | — | Auto-updates (daily 3am, Pushover notifications) |
@@ -298,11 +302,21 @@ Exception: `ha.kdrisc01.uk` is a manual, **unproxied** CNAME to Home Assistant's
 
 ## Backups
 
-- Proxmox backups stored on `tank/proxmox-backups` (283 GB used)
-- App configs backed up to `tank/app-configs-backup`
+- Proxmox backups run at 2:30 AM and 10:30 PM to `tank/backups/vzdump`. They skip bind mounts, so they don't include app data
+- App data (`core/app-configs`) is copied to `tank/backups/app-configs` at 4:20 AM by `backup-app-configs.sh`, keeping 30 daily and 6 monthly snapshots
+- There is no off-site copy yet
 - Docker containers auto-updated daily at 3am via Watchtower (both LXCs) with Pushover notifications
-- ZFS scrubs run weekly (last clean scrub: April 12, 2026)
-- **Sanoid** runs ZFS snapshots hourly via cron (`5 * * * *`) — `core/app-configs` and its child datasets (24h/7d/2m retention) and `tank/media` (7d retention)
+- ZFS scrubs run on the second Sunday of each month, and long SMART self-tests on the 26th at 3 AM (`/etc/smartd.conf`)
+- **Sanoid** runs ZFS snapshots hourly via cron (`5 * * * *`) — `core/app-configs` and its child datasets (24h/7d/2m retention) `tank/media` (7d retention), and `tank/personal` (30d/12m retention)
+
+## Alerts
+
+Everything goes to root's alias in `/etc/aliases` on the Proxmox host, sent by msmtp:
+
+- **From the host:** SMART and ZFS problems, failed backups, and errors from cron jobs
+- **From Grafana:** the rules in `docker-compose/infra-services/grafana/alerting/homelab-alerts.yml` cover pool health, pool and system disk space, late backups, stopped containers and unreachable monitoring targets. Edit that file, not the Grafana UI, then restart Grafana
+
+Grafana sends through `alert-mail.socket` on the host (port 2525). It only accepts connections from infra-services and only delivers to root's alias, so it can't be used as an open relay.
 
 ---
 
@@ -328,7 +342,9 @@ All scripts live in this repo and are run manually or installed as systemd servi
 | Script / Dir | Purpose |
 |---|---|
 | `update-homelab.sh` | `git pull` wrapper — also installed as `/usr/local/bin/update-homelab` system command |
-| `backup_pve_config.sh` | Backs up `/etc/pve` to `tank/proxmox-backups/pve-config/`, keeps 7 most recent — runs nightly via cron at 3am |
+| `backup_pve_config.sh` | Backs up `/etc/pve` to `tank/backups/host/pve-config/`, keeps 7 most recent — runs nightly via cron at 3am |
+| `backup-app-configs.sh` | Copies `core/app-configs` to `tank/backups/app-configs` — runs nightly via cron at 4:20am |
+| `homelab-metrics.sh` | Writes pool health and backup age for node_exporter, which Grafana alerts on — runs every 5 minutes via cron |
 | `fan-script/` | Fan control scripts: `fan_control.py` **(active, installed as `fan_control.service`)**, `fan_control_pid_noctua.sh`, `fan_control_stepped_noctua.sh`, `stepped-fan-control.service` |
 | `erc-script/` | ERC/TLER scripts: `set-erc.sh` and `set-erc.service` — installed as `set-erc.service`, sets 7s TLER on all spinning disks at boot |
 | `install-fan-and-erc-services.sh` | Installs and enables the fan control + ERC systemd services |
