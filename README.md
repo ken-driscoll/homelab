@@ -59,8 +59,6 @@ Key datasets:
 |---|---|---|
 | `tank/media` | `/tank/media` | Main media library (16.2 TB) |
 | `tank/personal` | `/tank/personal` | Photos and video projects; Samba share `personal` |
-| `tank/timemachine/kens-mac` | `/tank/timemachine/kens-mac` | Time Machine — Ken's Mac (1 TB quota) |
-| `tank/timemachine/megs-mac` | `/tank/timemachine/megs-mac` | Time Machine — Meg's Mac (1 TB quota) |
 | `tank/backups/vzdump` | `/tank/backups/vzdump` | Proxmox VM/LXC backups (the `backups` storage) |
 | `tank/backups/app-configs` | — (not mounted, read-only) | Nightly copy of `core/app-configs` |
 | `tank/backups/host` | `/tank/backups/host` | Proxmox host config backups |
@@ -219,7 +217,6 @@ All linuxserver containers use `PUID=1000`, `PGID=1000`, `TZ=America/Chicago`.
 | `/core/app-configs/infra-services` | `/opt/appdata` | App config persistence |
 | `/core/scripts/homelab/docker-compose/infra-services` | `/opt/compose` | Docker Compose file |
 | `/core/app-configs/infra-services/samba` | `/etc/samba` | Samba config |
-| `/tank/timemachine` | `/mnt/timemachine` | Time Machine shares |
 | `/core/downloads` | `/mnt/downloads` | Download staging |
 | `/tank/media` | `/mnt/media` | Media library |
 | `/tank/personal` | `/mnt/personal` | Photos and video projects |
