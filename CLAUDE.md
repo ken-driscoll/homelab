@@ -77,6 +77,8 @@ Run on the **Proxmox host**, not inside LXCs. `update-homelab` is installed as a
 |---|---|
 | `update-homelab.sh` | After pushing changes — also available as `update-homelab` system command |
 | `backup_pve_config.sh` | Runs nightly via cron at 3am (`/usr/local/sbin/backup_pve_config.sh`) |
+| `backup-app-configs.sh` | Runs nightly via cron at 4:20am — copies `core/app-configs` to `tank/backups/app-configs`. Installed at `/usr/local/sbin`; reinstall after editing |
+| `homelab-metrics.sh` | Runs every 5 minutes via cron — pool health and backup age for the Grafana alerts. Installed at `/usr/local/sbin`; reinstall after editing |
 | `install-fan-and-erc-services.sh` | One-time after fresh Proxmox install — installs fan control + ERC systemd services |
 | `fan-script/fan_control.py` | **Active fan control** — installed at `/usr/local/bin/fan_control.py`, running as `fan_control.service` (Python PID). The stepped/noctua shell scripts in the same directory are alternatives, not currently in use. |
 | `erc-script/set-erc.sh` | Installed as `set-erc.service` — oneshot at boot, sets 7s TLER on all spinning disks |
@@ -88,7 +90,9 @@ Run on the **Proxmox host**, not inside LXCs. `update-homelab` is installed as a
 
 Useful installed utilities: `tail-fanlog` (streams `/var/log/fan_control.log`).
 
-**Sanoid** manages ZFS snapshots, running every hour via cron. Config at `/etc/sanoid/sanoid.conf` — snapshots `core/app-configs` and `tank/media`. `core/app-configs` must keep `recursive = yes`: the app data lives in its child datasets, and without it they get no snapshots at all. vzdump skips them too, because they're bind mounts.
+**Sanoid** manages ZFS snapshots, running every hour via cron. Config at `/etc/sanoid/sanoid.conf` — snapshots `core/app-configs` and `tank/media`. `core/app-configs` must keep `recursive = yes`: the app data lives in its child datasets, and without it they get no snapshots at all. vzdump skips them too, because they're bind mounts, so `backup-app-configs.sh` is their only copy off the `core` mirror. `tank/personal` is also snapshotted, with longer retention.
+
+**Grafana alerts** are defined in `docker-compose/infra-services/grafana/alerting/homelab-alerts.yml` and loaded when Grafana starts. Don't edit them in the UI.
 
 ## LXC Setup Scripts (`lxc-scripts/`)
 
