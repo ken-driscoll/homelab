@@ -311,7 +311,7 @@ Exception: `ha.kdrisc01.uk` is a manual, **unproxied** CNAME to Home Assistant's
 Everything goes to root's alias in `/etc/aliases` on the Proxmox host, sent by msmtp:
 
 - **From the host:** SMART and ZFS problems, failed backups, and errors from cron jobs
-- **From Grafana:** the rules in `docker-compose/infra-services/grafana/alerting/homelab-alerts.yml` cover pool health, pool and system disk space, late backups, stopped containers and unreachable monitoring targets. Edit that file, not the Grafana UI, then restart Grafana
+- **From Grafana:** the rules in `docker-compose/infra-services/grafana/alerting/homelab-alerts.yml` cover CPU temperature, pool health, pool and system disk space, late backups, stopped containers and unreachable monitoring targets. Edit that file, not the Grafana UI, then restart Grafana
 
 Grafana sends through `alert-mail.socket` on the host (port 2525). It only accepts connections from infra-services and only delivers to root's alias, so it can't be used as an open relay.
 

@@ -1,6 +1,11 @@
 # Grafana alert rules, loaded at startup. Edit here, not in the Grafana UI.
 # homelab_* metrics come from helper-scripts/homelab-metrics.sh and backup-app-configs.sh.
 apiVersion: 1
+# "CPU Hot", made in the UI: it fired at 60C for every core, which normal
+# overnight work reaches. Replaced by homelab-cpu-temperature below.
+deleteRules:
+  - orgId: 1
+    uid: aen9etl7e3jlsd
 groups:
   - orgId: 1
     name: homelab
@@ -196,3 +201,30 @@ groups:
         annotations:
           summary: 'Prometheus can''t reach {{ $labels.job }} ({{ $labels.instance }})'
           description: 'Other alerts that depend on this target can''t fire until it is back.'
+      - uid: homelab-cpu-temperature
+        title: CPU is too hot
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: eemwkyhf4jksgd
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'max(node_hwmon_temp_celsius{chip="platform_coretemp_0"})'
+          - refId: C
+            relativeTimeRange: { from: 0, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [75] }
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: 'The Proxmox CPU has been above 75C for 5 minutes'
+          description: 'Overnight work normally peaks around 67C. Check the fans and /var/log/fan_control.log.'
