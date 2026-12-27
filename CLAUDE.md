@@ -129,9 +129,13 @@ These override the proxied wildcard. They must stay **DNS-only**: Nabu Casa pass
 | Domain | Registrar | Points to | Notes |
 |---|---|---|---|
 | `overtalkingpod.party`, `www.overtalkingpod.party` | Namecheap | Cloudflare redirect rule (`libsyn`) → 301 to `https://overtalkingpod.libsyn.com/` | HTTP and HTTPS. The proxied A records point at `192.0.2.1`, a placeholder: Cloudflare answers the redirect, so there is no origin server |
-| `booking.overtalkingpod.party` | Namecheap | CNAME (DNS-only) → `home.kdrisc01.uk` → NPM → `overtalking-booking:3001` | Google OAuth credentials must include this domain |
+| `booking.overtalkingpod.party` | Namecheap | CNAME (DNS-only) → `home.kdrisc01.uk` → NPM → `overtalking-booking:3001` | Must stay DNS-only (unproxied) or NPM's Let's Encrypt renewal breaks. Google OAuth credentials must include this domain |
 
 `overtalkingpod.party` is registered at Namecheap, but its nameservers point to Cloudflare. Manage its DNS records and redirect in the Cloudflare dashboard, not at Namecheap.
+
+It was migrated because Namecheap's URL Forwarding serves HTTP only — port 443 on their forwarder is closed — and browsers now upgrade typed bare domains to HTTPS by default, so the redirect stopped resolving for visitors. Cloudflare terminates TLS at the edge and issues the cert automatically.
+
+Moving the nameservers also disabled Namecheap Email Forwarding (the `eforward*.registrar-servers.com` MX records), which only works on Namecheap BasicDNS. Those MX records and the SPF TXT record were removed; Cloudflare Email Routing replaces them if mail on this domain is ever needed.
 
 ### Adding a new external domain
 
