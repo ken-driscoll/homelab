@@ -8,10 +8,14 @@ database migration, so it rebuilds the library by scanning the existing folders.
 - `scripts/` is mounted read-only at `/scripts` in the container
 - Memory: the first library scan peaked around 2 GB on authors with huge catalogs (e.g. Charles Dickens), which
   OOM-killed it when LXC 100 had 4 GB. LXC 100 now has 8 GB (`pct set 100 -memory 8192 -swap 1024`).
+- Image channel: `chaptarr/chaptarr:develop`, Chaptarr's pre-release builds. Watchtower installs new ones nightly.
+  `latest` can be weeks behind. Moving back to an older version may also need `/opt/appdata/chaptarr` restored from
+  before the update, because new builds can change the database.
 
 ## Current configuration
 
-Everything below was configured on 2026-11-30 through each app's API.
+Everything below was configured on 2026-11-30 through each app's API, except qBittorrent, which was added on
+2026-12-27.
 
 | Area | Setting |
 |---|---|
@@ -19,6 +23,8 @@ Everything below was configured on 2026-11-30 through each app's API.
 | Metadata profiles | All authors and both root folders use **None**. Chaptarr lists only books that have files (plus any you add by hand) instead of each author's entire catalog. Under the default profiles, Dickens alone had 8,232 entries. To get a new book, search for it and add it by hand. Added books are protected from pruning. `Audiobook Default` and `Ebook Default` are tightened to match Readarr's "Standard" profile (popularity ≥ 350, skip undated books, skip parts and sets, `eng, null`), in case you want catalog browsing for an author again. |
 | Naming | Rename on. Author folder is `{Author Name}` for both formats. Ebook files are `{Book Title}/{Author Name} - {Book Title}{ (PartNumber)}`. Audiobook files are `{Book Title}/{Book Title}{ (PartNumber)}`. These match the formats Readarr and Speakarr already use. |
 | SABnzbd | `192.168.5.234:8080` with its API key. Categories are `chaptarr-ebooks` → `complete/ChaptarrEbooks` and `chaptarr-audiobooks` → `complete/ChaptarrAudiobooks`. These are separate from Readarr's `books`/`audiobooks` so neither app imports the other's downloads. |
+| qBittorrent | `192.168.5.234:8484`, with the same two category names as SABnzbd. Used for AudioBook Bay downloads. |
+| Remote path mapping | For the qBittorrent client: host `192.168.5.234`, remote path `/data/`, local path `/downloads/torrents/`. Both are `/mnt/downloads/torrents` in LXC 100, but qBittorrent mounts it as `/data`. Without the mapping, Chaptarr can't import torrents and reports that `/data/complete` doesn't exist. SABnzbd doesn't need one because it uses the same `/downloads` path. Mappings belong to a specific download client, so if you delete and re-add qBittorrent, add the mapping again. |
 | Usenet indexers | NZBgeek and NzbPlanet come from Prowlarr (app `Chaptarr`, Readarr type, full sync). |
 | AudioBook Bay | Jackett's `audiobookbay` indexer is configured in `/opt/appdata/jackett/Jackett/Indexers/audiobookbay.json` (site `https://audiobookbay.lu/`). Chaptarr uses it directly as **AudioBook Bay (Jackett)** (Torznab, category 3030, priority 30 so usenet wins ties). RSS is off, so it's used for search only. |
 | Email | Custom Script connection **Email ebooks to Kindle** → `/scripts/send-ebook.php`, on release import. Settings are the `EBOOK_*` variables in the host's `.env`, mirroring Readarr's "Email to Meg's Kindle". |
@@ -72,23 +78,14 @@ Once Readarr and Speakarr are retired, you can move it into Prowlarr as a Generi
    ```
 
    `driscoll.ken@gmail.com` must stay on Meg's Kindle *Approved Personal Document E-mail List*.
-2. **qBittorrent** (needed before AudioBook Bay results can download). Add it under **Settings → Download Clients →
-   + → qBittorrent**:
-   - host `192.168.5.234`, port `8484`
-   - username `kdrisc01` plus your password
-   - categories `chaptarr-ebooks` and `chaptarr-audiobooks`
-
-   In the same dialog, add a remote path mapping from `/data/` to `/downloads/torrents/`. qBittorrent sees downloads at
-   `/data` and Chaptarr sees them at `/downloads/torrents`. In Chaptarr, mappings belong to a specific download client,
-   so it can't be created before the client exists.
-3. **Audiobookshelf.** Create an API key in Audiobookshelf (**Settings → API Keys**). Then add **Settings → Connect →
+2. **Audiobookshelf.** Create an API key in Audiobookshelf (**Settings → API Keys**). Then add **Settings → Connect →
    + → AudioBookShelf**:
    - host `192.168.5.234`, port `13378` (or host `audiobookshelf`, port `80`)
    - map the `Audiobooks` root folder to your Audiobookshelf audiobook library
 
    Leave "write metadata.json / cover" off for now. Otherwise Chaptarr's metadata could override edits you've made in
    Audiobookshelf.
-4. **Monitoring.** Imported books aren't monitored. Turn on monitoring for the authors and books you want Chaptarr to
+3. **Monitoring.** Imported books aren't monitored. Turn on monitoring for the authors and books you want Chaptarr to
    search for.
 
 Until Readarr and Speakarr are retired, don't monitor the same book in both apps, or both will download it.

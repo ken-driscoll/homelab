@@ -61,7 +61,9 @@ services:
     # own metadata service (no rreading-glasses). Running alongside readarr +
     # speakarr during the trial; retire those once Chaptarr has matched the
     # existing library. Setup notes: chaptarr/README.md
-    image: chaptarr/chaptarr:latest
+    # Follows the pre-release channel on purpose; see "Image channel" there
+    # before switching back to latest.
+    image: chaptarr/chaptarr:develop
     container_name: chaptarr
     environment:
       - PUID=1000
